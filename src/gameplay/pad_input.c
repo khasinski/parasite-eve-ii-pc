@@ -1,4 +1,5 @@
 #include "pad_input.h"
+#include "port/field_controls.h"
 
 #include "common.h"
 
@@ -24,6 +25,8 @@ static u8 _gPadInputPreviousMenuLocked;
 /// latch without reference counting. Suppression edges change this module's
 /// display holds on player-present updates; resident samples remain available.
 static u16 _gPadInputSuppressionMask;
+
+unsigned peFieldInputSuppression(void) { return _gPadInputSuppressionMask; }
 
 /// Logical-button suppression mask sampled by the preceding player-present update.
 static u16 _gPadInputPreviousSuppressionMask;

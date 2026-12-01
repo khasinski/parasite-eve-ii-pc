@@ -1,4 +1,5 @@
 #include "port/fixed_math.h"
+#include "port/field_controls.h"
 #include "gameplay/player_actor.h"
 
 #include <psyz.h>
@@ -8451,6 +8452,8 @@ static void _playerActorTickNormal(Task* task)
     PlayerStatus*  status;
     TaskFuncTable8 states;
 
+    s16 fieldYaw;
+
     states = _gPlayerActorNormalStateHandlers;
     actor  = task->work;
     if (gPlayerStatus.statusFlags & PLAYER_STATUS_CONFUSION) {
@@ -8463,6 +8466,7 @@ static void _playerActorTickNormal(Task* task)
         actor->movementSign = 0;
         actor->turnSign     = 0;
     }
+    int fieldHeading = peFieldPrepareMovement(task, &fieldYaw);
     // Paralysis saves the interrupted state before disabling weapon contact.
     status = &gPlayerStatus;
     if (status->statusFlags & PLAYER_STATUS_PARALYSIS) {
@@ -8479,6 +8483,7 @@ static void _playerActorTickNormal(Task* task)
     playerActorCheckContactDamage(task);
     playerActorTickAnimationState(task);
     playerActorTickChildSlots(task);
+    if (fieldHeading) peFieldApplyFacing(task, fieldYaw);
     playerActorUpdateFacing(task);
     playerActorStepMovement(task);
     if (gPlayerStatus.hp <= 0) {

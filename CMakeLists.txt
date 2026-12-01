@@ -86,6 +86,7 @@ endfunction()
 
 # Host checks for scripted arrival coordinates and GTE compatibility macros.
 pe_host_test(actor_walk_gap_test INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
+pe_host_test(field_controls_test SOURCES src/gameplay/field_controls.c INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
 pe_host_test(sdk_random_test INCLUDES include/decomp DEFINES __psyz SKIP_ASM OPTIONS -UNDEBUG LINK psyz)
 pe_host_test(port_random_test SOURCES tests/port_random_client.c OPTIONS -UNDEBUG LINK psyz)
 pe_host_test(screen_negative_test INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)

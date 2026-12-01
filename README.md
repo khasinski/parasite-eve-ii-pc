@@ -64,6 +64,10 @@ the bug report. Backtrace addresses that are not symbolised can be resolved agai
 `atos -o parasite-eve-ii-pc -l <load address> <address>` (macOS) or `addr2line -f -e parasite-eve-ii-pc <offset>`
 (Linux `+0x` offsets, Windows `module+offset`, adding the image base 0x140000000 for a MinGW executable).
 
+Controls → Field movement offers **Original tank** (default) and **Screen-relative**.
+Screen-relative lets Aya walk toward the pressed D-pad direction, bound direction key, or left-stick direction.
+A light tilt walks and a full tilt runs. Each fixed camera uses its own screen directions.
+
 Graphics → Aspect ratio offers Classic 4:3, Square pixels and Widescreen (16:9).
 `--widescreen 0|1` overrides the saved preference in normal builds as well.
 Use `--widescreen 1 --no-hd-backgrounds` to select native backgrounds explicitly.
@@ -142,4 +146,5 @@ by Square Enix. The screenshots show the game running from the author's own disc
 
 Project code is released under [CC0 1.0](LICENSE), as the decompilation it is derived from. Game assets and the game's
 copyrighted content are not included and remain the property of their owners. PsyZ and its dependencies carry their own
-licenses (see `third_party/psyz` and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+licenses. The optional field movement adapter in `src/gameplay/field_controls.c` is MPL 2.0
+(see `third_party/psyz` and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
