@@ -58,7 +58,7 @@ jobs:
           archive=$(tools/release/package_app.sh build/parasite-eve-ii-pc "$version" dist "" save-editor/target/release/pe2-save-editor | tail -n1)
           (cd dist && shasum -a 256 "$(basename "$archive")" > SHA256SUMS)
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-arm64
           path: |
@@ -123,7 +123,7 @@ jobs:
           tar -czf "dist/$name.tar.gz" -C dist "$name"
           tar -czf "dist/$editor.tar.gz" -C dist "$editor"
           (cd dist && sha256sum "$name.tar.gz" "$editor.tar.gz" > SHA256SUMS-linux-${{ matrix.arch }})
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: |
@@ -186,7 +186,7 @@ jobs:
           Compress-Archive -Path $game -DestinationPath "$game-experimental.zip"
           Compress-Archive -Path $editor -DestinationPath "$editor.zip"
           Get-ChildItem dist/*.zip | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/SHA256SUMS-windows
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64
           path: |
