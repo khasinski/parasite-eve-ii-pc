@@ -288,6 +288,7 @@ option(PE2_HD_BACKGROUNDS "Show the experimental HD background pack options" OFF
 if(PE2_HD_BACKGROUNDS)
     target_compile_definitions(parasite-eve-ii-pc PRIVATE PE2_HD_BACKGROUNDS_ENABLED=1)
 endif()
+target_sources(parasite-eve-ii-pc PRIVATE src/port/wardrobe.c)
 target_sources(parasite-eve-ii-pc PRIVATE src/port/host_ui.c src/port/backgrounds.c src/port/background_coverage.c src/port/background_pack.c src/port/gpu_state.c src/port/background_foreground.c src/port/foreground_ot.c src/port/foreground_pack.c src/port/foreground_stage.c)
 # Overlay objects, base and variant units, come last, between their data markers (pe_overlay_data_end is added at
 # the end of this file). Host sources must be added above this line.

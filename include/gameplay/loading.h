@@ -51,6 +51,15 @@ void loadingRequestViewGraphicsRestore(void);
 /// for weapons with an ammunition-dependent package, and live player/save data.
 void loadingEnqueueEquippedWeaponResources(void);
 
+#ifdef __psyz
+/// Sample the host preference at the start of a character resource load.
+void loadingSelectPlayerAppearance(void);
+/// Return the selected package variant (or the supplied fallback in Story mode).
+s32 loadingPlayerAppearance(s32 fallback);
+#else
+#define loadingPlayerAppearance(fallback) (fallback)
+#endif
+
 /// Queues the player's selected character resource package or only its images.
 ///
 /// Does nothing when the live save's character ID is zero. Otherwise requires

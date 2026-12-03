@@ -31,6 +31,7 @@
 #include "port/disc_assets.h"
 #include "port/asset_bind.h"
 #include "port/crash_report.h"
+#include "port/wardrobe.h"
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "ui/stb_truetype.h"
@@ -86,7 +87,7 @@ static PsyzOverlayEventFilter_SDL3 previousFilter;
 static SDL_Window* uiWindow;
 
 static int rowCount(void) {
-    return s_overlayState.page==0?(HD_FEATURES?10:8):s_overlayState.page==2?1:s_overlayState.page==1?16:2;
+    return s_overlayState.page==0?(HD_FEATURES?11:9):s_overlayState.page==2?1:s_overlayState.page==1?16:2;
 }
 
 static int maxScroll(void) { int n=rowCount()-VISIBLE_ROWS; return n>0?n:0; }
@@ -122,6 +123,7 @@ static void saveOptions(unsigned scale) {
         Psyz_VideoGetDitheringMode(),Psyz_VideoGetGeometryCorrection(),Psyz_VideoGetAntialiasing(),
         Psyz_VideoGetModelFiltering(),Psyz_VideoGetDynamicLighting(),Psyz_AudioGetOutputVolume());
     fprintf(f,"hd_backgrounds=%d\nhd_background_path=%s\n",hdEnabled,hdPackPath);
+    fprintf(f,"wardrobe=%d\n",peWardrobeGet());
     for(unsigned i=0;i<16;i++) fprintf(f,"key%u=%d\n",i,Psyz_GetKeyboardBinding_SDL3(i));
     int failed=ferror(f); if(fclose(f)) failed=1;
     /* rename() cannot replace an existing file on Windows; SDL_RenamePath can. */
@@ -156,6 +158,7 @@ static unsigned loadOptions(void) {
         else if(!strcmp(line,"aspect") && n>=0 && n<=1) Psyz_VideoSetAspectMode(n);
         else if(!strcmp(line,"widescreen") && n>=0 && n<=1) widescreen=(int)n;
         else if(!strcmp(line,"hd_backgrounds") && n>=0 && n<=1) hdEnabled=(int)n;
+        else if(!strcmp(line,"wardrobe") && n>=0 && n<PE_WARDROBE_COUNT) peWardrobeSet((int)n);
         else if(!strcmp(line,"dither") && n>=0 && n<=1) Psyz_VideoSetDitheringMode(n);
         else if(!strcmp(line,"geometry") && n>=0 && n<=1) Psyz_VideoSetGeometryCorrection(n);
         else if(!strcmp(line,"aa") && n>=0 && n<=1) Psyz_VideoSetAntialiasing(n);
@@ -396,7 +399,7 @@ static void chooseBackgroundPack(SDL_Window* window) {
 static void rowText(int row,char label[128],char value[256]) {
     value[0]=0;
     if(s_overlayState.page==0) {
-        const char* labels[]={"Picture detail","Aspect ratio","Dithering","Geometry correction","Fullscreen","Antialiasing","Model filtering","Smooth lighting","HD backgrounds","Background pack"};
+        const char* labels[]={"Picture detail","Aspect ratio","Dithering","Geometry correction","Fullscreen","Antialiasing","Model filtering","Smooth lighting","Aya's wardrobe","HD backgrounds","Background pack"};
         strcpy(label,labels[row]);
         if(row==0)snprintf(value,256,"%ux",Psyz_VideoGetInternalResolution());
         if(row==1)strcpy(value,peBackgroundGetWidescreen()?"Widescreen (16:9)":Psyz_VideoGetAspectMode()?"Square pixels":"Classic 4:3");
@@ -406,8 +409,9 @@ static void rowText(int row,char label[128],char value[256]) {
         if(row==5)strcpy(value,Psyz_VideoGetAntialiasing()?"On":"Off");
         if(row==6)strcpy(value,Psyz_VideoGetModelFiltering()?"On":"Off");
         if(row==7)strcpy(value,Psyz_VideoGetDynamicLighting()?"On":"Off");
-        if(row==8)strcpy(value,!hdEnabled?"Off":!*hdPackPath?"No pack selected":Psyz_VideoGetInternalResolution()<2?"Requires 2x detail":"On");
-        if(row==9) {
+        if(row==8)snprintf(value,256,"%s",peWardrobeName(peWardrobeGet()));
+        if(row==9)strcpy(value,!hdEnabled?"Off":!*hdPackPath?"No pack selected":Psyz_VideoGetInternalResolution()<2?"Requires 2x detail":"On");
+        if(row==10) {
             const char* name=hdPackPath;
             for(const char* p=hdPackPath;*p;p++)if((*p=='/' || *p=='\\') && p[1])name=p+1;
             snprintf(value,256,"%.40s",*name?name:"Choose folder...");
@@ -499,10 +503,15 @@ static void changeRow(int direction,int activate) {
         if(r==6)Psyz_VideoSetModelFiltering(!Psyz_VideoGetModelFiltering());
         if(r==7)Psyz_VideoSetDynamicLighting(!Psyz_VideoGetDynamicLighting());
         if(r==8) {
+            int choice=(peWardrobeGet()+direction+PE_WARDROBE_COUNT)%PE_WARDROBE_COUNT;
+            peWardrobeSet(choice);
+            snprintf(statusText,sizeof statusText,"Wardrobe changes apply the next time Aya's outfit loads.");
+        }
+        if(r==9) {
             hdEnabled=!hdEnabled;peBackgroundConfigurePack(hdPackPath,hdEnabled && HD_FEATURES);
             if(hdEnabled && !*hdPackPath)snprintf(statusText,sizeof statusText,"Select a background pack folder below.");
         }
-        if(r==9 && activate)chooseBackgroundPack(s_overlayGpuWindow);
+        if(r==10 && activate)chooseBackgroundPack(s_overlayGpuWindow);
     } else if(s_overlayState.page==2) {
         int n=(int)Psyz_AudioGetOutputVolume()+direction*5;
         Psyz_AudioSetOutputVolume(n<0?0:n>100?100:n);

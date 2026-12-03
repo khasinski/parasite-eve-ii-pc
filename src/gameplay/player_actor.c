@@ -6229,6 +6229,23 @@ static inline void _playerActorUploadTextureFrame(Task* task, GpuImageUpload* fr
     actorRenderUploadTexture(task, frameUploads, textureRect);
 }
 
+#ifdef __psyz
+// Set when the unique player task is published. A menu change cannot rebind
+// the facial frames or hands of the body that is already on screen.
+static s32 _gPlayerActorWardrobeVariant;
+
+static s32 _playerActorAppearance(Task* task, s32 rigIndex)
+{
+    if (_gPlayerActorWardrobeVariant && rigIndex == PLAYER_ACTOR_ATTACHMENT_PLAYER_RIG &&
+        task == gameGetTaskSlot(GAME_TASK_SLOT_PLAYER)) {
+        return _gPlayerActorWardrobeVariant;
+    }
+    return gPlayerStatus.resourceVariant;
+}
+#else
+#define _playerActorAppearance(task, rigIndex) (gPlayerStatus.resourceVariant)
+#endif
+
 /// Advances the player's two independent, null-terminated texture sequences.
 ///
 /// Nonzero selectors choose A rows 1..4 or B rows 1..2 for resourceVariant
@@ -6265,7 +6282,7 @@ static void _playerActorTickTextureSequences(Task* task)
     if ((s8)actor->textureSequenceA != PLAYER_ACTOR_TEXTURE_SEQUENCE_OFF) {
         actor->textureDelayA--;
         if ((s8)actor->textureDelayA <= 0) {
-            frameUploads = _gPlayerActorEyeTextureSequences[(s8)actor->textureSequenceA * PLAYER_ACTOR_TEXTURE_VARIANT_COUNT + (gPlayerStatus.resourceVariant - PLAYER_ACTOR_TEXTURE_INDEX_BIAS)][(s8)actor->textureFrameA];
+            frameUploads = _gPlayerActorEyeTextureSequences[(s8)actor->textureSequenceA * PLAYER_ACTOR_TEXTURE_VARIANT_COUNT + (_playerActorAppearance(task, PLAYER_ACTOR_ATTACHMENT_PLAYER_RIG) - PLAYER_ACTOR_TEXTURE_INDEX_BIAS)][(s8)actor->textureFrameA];
             if (frameUploads != NULL) {
                 _playerActorUploadTextureFrame(task, frameUploads, textureRect, PLAYER_ACTOR_TEXTURE_A_X, PLAYER_ACTOR_TEXTURE_A_Y,
                                                PLAYER_ACTOR_TEXTURE_A_WIDTH_WORDS, PLAYER_ACTOR_TEXTURE_A_HEIGHT_ROWS);
@@ -6280,7 +6297,7 @@ static void _playerActorTickTextureSequences(Task* task)
     if ((s8)actor->textureSequenceB != PLAYER_ACTOR_TEXTURE_SEQUENCE_OFF) {
         actor->textureDelayB--;
         if ((s8)actor->textureDelayB <= 0) {
-            frameUploads = _gPlayerActorMouthTextureSequences[(s8)actor->textureSequenceB * PLAYER_ACTOR_TEXTURE_VARIANT_COUNT + (gPlayerStatus.resourceVariant - PLAYER_ACTOR_TEXTURE_INDEX_BIAS)][(s8)actor->textureFrameB];
+            frameUploads = _gPlayerActorMouthTextureSequences[(s8)actor->textureSequenceB * PLAYER_ACTOR_TEXTURE_VARIANT_COUNT + (_playerActorAppearance(task, PLAYER_ACTOR_ATTACHMENT_PLAYER_RIG) - PLAYER_ACTOR_TEXTURE_INDEX_BIAS)][(s8)actor->textureFrameB];
             if (frameUploads != NULL) {
                 _playerActorUploadTextureFrame(task, frameUploads, textureRect, PLAYER_ACTOR_TEXTURE_B_X, PLAYER_ACTOR_TEXTURE_B_Y,
                                                PLAYER_ACTOR_TEXTURE_B_WIDTH_WORDS, PLAYER_ACTOR_TEXTURE_B_HEIGHT_ROWS);
@@ -6348,7 +6365,7 @@ static inline Task* _playerActorSpawnAttachment(Task* actorTask, s32 attachmentI
     actor           = actorTask->work;
     parentCoord     = &actorModel->coords[gPlayerActorAttachmentParentParts[rigIndex][attachmentIndex]];
     descriptorBases = _gPlayerActorAttachmentDescriptorBases;
-    resourceOffset  = gPlayerStatus.resourceVariant - PLAYER_ACTOR_ATTACHMENT_RESOURCE_BIAS;
+    resourceOffset  = _playerActorAppearance(actorTask, rigIndex) - PLAYER_ACTOR_ATTACHMENT_RESOURCE_BIAS;
     task            = taskSpawn(PLAYER_ACTOR_ATTACHMENT_BANK, descriptorBases[rigIndex + resourceOffset] + pairVariant * PLAYER_ACTOR_ATTACHMENT_PAIR_SIZE + attachmentIndex, 0, 0);
     if (task == NULL) {
         return NULL;
@@ -6519,7 +6536,7 @@ Task* playerActorSpawn(const ActorSpawnTransform* spawnTransform, u16 unusedChar
     GameActor* actor;
     GfxCoord*  coord;
 
-    task = taskSpawn(PLAYER_ACTOR_SPAWN_BANK, gPlayerStatus.resourceVariant + PLAYER_ACTOR_SPAWN_DESCRIPTOR_BIAS, spawnArg, options);
+    task = taskSpawn(PLAYER_ACTOR_SPAWN_BANK, loadingPlayerAppearance(gPlayerStatus.resourceVariant) + PLAYER_ACTOR_SPAWN_DESCRIPTOR_BIAS, spawnArg, options);
     if (task == NULL) {
         return NULL;
     }
@@ -6532,6 +6549,9 @@ Task* playerActorSpawn(const ActorSpawnTransform* spawnTransform, u16 unusedChar
 
     // Publish the allocated actor before initializing its deferred first task state.
     gameSetTaskSlot(task, GAME_TASK_SLOT_PLAYER);
+#ifdef __psyz
+    _gPlayerActorWardrobeVariant = loadingPlayerAppearance(0);
+#endif
     task->work = actor;
     memFillBytes(actor, 0, sizeof(*actor));
     actor->actionArgument     = options->initialAnimationId;
@@ -6941,7 +6961,7 @@ Task* playerActorSpawnAttachment(Task* actorTask, s32 attachmentIndex, s32 rigIn
     actor           = actorTask->work;
     parentCoord     = &actorModel->coords[gPlayerActorAttachmentParentParts[rigIndex][attachmentIndex]];
     descriptorBases = _gPlayerActorAttachmentDescriptorBases;
-    resourceOffset  = gPlayerStatus.resourceVariant - PLAYER_ACTOR_ATTACHMENT_RESOURCE_BIAS;
+    resourceOffset  = _playerActorAppearance(actorTask, rigIndex) - PLAYER_ACTOR_ATTACHMENT_RESOURCE_BIAS;
     task            = taskSpawn(PLAYER_ACTOR_ATTACHMENT_BANK, descriptorBases[rigIndex + resourceOffset] + pairVariant * PLAYER_ACTOR_ATTACHMENT_PAIR_SIZE + attachmentIndex, 0, 0);
     if (task == NULL) {
         return NULL;

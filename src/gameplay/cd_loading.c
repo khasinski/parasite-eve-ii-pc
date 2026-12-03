@@ -24,6 +24,10 @@
 #include "main/tmd.h"
 #include "main/wipsys.h"
 
+#ifdef __psyz
+#include "port/wardrobe.h"
+#endif
+
 #include "stages/akropolis/rooms/bridge.h"
 
 #include "stages/akropolis/rooms/cafeteria.h"
@@ -1060,6 +1064,31 @@ void loadingRestoreViewImageAndEnqueueResources(u8 skipBackground)
     cdCmdEnqueue(CD_COMMAND_LOAD_FILE, &fileKey, &loadArgs);
 }
 
+#ifdef __psyz
+// A full load and a later images-only VRAM restore must choose the same package.
+static s32 _gLoadingWardrobeVariant;
+
+void loadingSelectPlayerAppearance(void)
+{
+    const s32 story = gPlayerStatus.resourceVariant;
+    const s32 character = gMcSaveData[MEMORY_CARD_SAVE_LIVE].state.characterId;
+    _gLoadingWardrobeVariant = PE_WARDROBE_STORY;
+    if (character == 1 && story >= 1 && story < PE_WARDROBE_COUNT && peWardrobeGet() != PE_WARDROBE_STORY) {
+        _gLoadingWardrobeVariant = peWardrobeResolve(character, story);
+    }
+}
+
+s32 loadingPlayerAppearance(s32 fallback)
+{
+    if (_gLoadingWardrobeVariant != PE_WARDROBE_STORY &&
+        gMcSaveData[MEMORY_CARD_SAVE_LIVE].state.characterId == 1 &&
+        gPlayerStatus.resourceVariant >= 1 && gPlayerStatus.resourceVariant < PE_WARDROBE_COUNT) {
+        return _gLoadingWardrobeVariant;
+    }
+    return fallback;
+}
+#endif
+
 void loadingEnqueueCharacterResources(s32 imagesOnly)
 {
     enum {
@@ -1075,7 +1104,7 @@ void loadingEnqueueCharacterResources(s32 imagesOnly)
         fileKey.stage           = LOADING_GLOBAL_CDF;
         fileKey.fileGroup       = LOADING_PLAYER_FILE_GROUP;
         fileKey.fileIndex       = LOADING_CHARACTER_FILE_INDEX;
-        loadArgs.fileIdHundreds = fileHundredsByVariant.fileIdHundreds[gPlayerStatus.resourceVariant - 1];
+        loadArgs.fileIdHundreds = fileHundredsByVariant.fileIdHundreds[loadingPlayerAppearance(gPlayerStatus.resourceVariant) - 1];
         if ((u8)imagesOnly == 0) {
             loadArgs.loadMode = CD_COMMAND_LOAD_DEFAULT;
         } else {

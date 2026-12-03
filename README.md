@@ -64,6 +64,11 @@ the bug report. Backtrace addresses that are not symbolised can be resolved agai
 `atos -o parasite-eve-ii-pc -l <load address> <address>` (macOS) or `addr2line -f -e parasite-eve-ii-pc <offset>`
 (Linux `+0x` offsets, Windows `module+offset`, adding the image base 0x140000000 for a MinGW executable).
 
+In **Graphics → Aya's wardrobe**, choose Akropolis, Dryfield, Starter outfit or Training. The game
+applies the choice the next time it loads Aya's outfit from your disc. Select **Story outfit** to
+follow the story again. The port remembers your choice across sessions. Equipment and game saves
+continue to use the story's own values.
+
 Graphics → Aspect ratio offers Classic 4:3, Square pixels and Widescreen (16:9).
 `--widescreen 0|1` overrides the saved preference in normal builds as well.
 Use `--widescreen 1 --no-hd-backgrounds` to select native backgrounds explicitly.

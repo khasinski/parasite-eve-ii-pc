@@ -462,7 +462,10 @@ void loadingPrepareCharacterResourcesTask(Task* task)
         memFillBytes(gStreamSlots, 0, sizeof(gStreamSlots));
         session  = gGameSession;
         liveSave = &gMcSaveData[MEMORY_CARD_SAVE_LIVE];
-        if (session->loadedCharacterId != liveSave->state.characterId || session->loadedConfigSet != gPlayerStatus.resourceVariant) {
+#ifdef __psyz
+        loadingSelectPlayerAppearance();
+#endif
+        if (session->loadedCharacterId != liveSave->state.characterId || session->loadedConfigSet != loadingPlayerAppearance(gPlayerStatus.resourceVariant)) {
             GameSession* resourceSession;
 
             loadingEnqueueCharacterResources(LOADING_CHARACTER_RESOURCES_FULL_LOAD);
@@ -470,7 +473,7 @@ void loadingPrepareCharacterResourcesTask(Task* task)
             // Cache requests now; later states wait for CD completion.
             resourceSession                    = gGameSession;
             resourceSession->loadedCharacterId = liveSave->state.characterId;
-            resourceSession->loadedConfigSet   = gPlayerStatus.resourceVariant;
+            resourceSession->loadedConfigSet   = loadingPlayerAppearance(gPlayerStatus.resourceVariant);
         }
         attachmentEnqueueHealingSoundLoad();
         task->state++;
