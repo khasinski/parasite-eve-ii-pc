@@ -5,6 +5,7 @@
 #include <libgpu.h>
 #include <libgte.h>
 #include <psyz/gte.h>
+#include <psyz/video.h>
 #include "tmd.h"
 #include "main/tmd_types.h"
 
@@ -17,6 +18,44 @@ u32* tmdDrawStreamPrimGt3CornerColors(TmdStreamWorkspace*, s32, u32*);
 u32* tmdDrawStreamPrimGt4CornerColors(TmdStreamWorkspace*, s32, u32*);
 
 #define FAIL(m) do { puts("FAIL: " m); return 1; } while (0)
+
+/* With H=128 and Z=512, width 3 projects to 0.75 native pixels.
+ * The integer positions share X=160, but the enhanced face has area. */
+static int thinTriangleLinked(short width, int swap, int reverse)
+{
+    SVECTOR verts[3] = {{0,0,0,0}, {width,32,0,0}, {0,32,0,0}};
+    SVECTOR normal = {0,0,4096,0};
+    POLY_GT3 packet = {0};
+    OT_TYPE ot[1024] = {0};
+    const u32 stride = sizeof(SVECTOR);
+    u32 el[3] = {(swap ? 2u : 1u) * stride << 16, (swap ? 1u : 2u) * stride, 0};
+    TmdStreamWorkspace ws = {.primWrite=(u8*)&packet, .verts=verts, .normals=&normal,
+                             .ot=(u_long*)ot, .elemCount=1, .elemStride=3};
+    tmdDrawStreamGt3(&ws, reverse ? TMD_OBJECT_REVERSE_CULLING : 0, el);
+    for (int i = 0; i < 1024; ++i) {
+        if (ot[i].tag == (u_long)&packet) return 1;
+    }
+    return 0;
+}
+
+static int thinQuadLinked(short width, int mirrored, int folded, int reverse)
+{
+    SVECTOR verts[4] = {{0,0,0,0}, {width,0,0,0}, {0,32,0,0}, {width,32,0,0}};
+    SVECTOR normal = {0,0,4096,0};
+    POLY_GT4 packet = {0};
+    OT_TYPE ot[1024] = {0};
+    const u32 stride = sizeof(SVECTOR);
+    unsigned bottom = mirrored ^ folded; /* Swap one edge to fold the quad. */
+    u32 el[4] = {(mirrored * stride) | ((1u - mirrored) * stride << 16),
+                 ((2u + bottom) * stride) | ((3u - bottom) * stride << 16), 0, 0};
+    TmdStreamWorkspace ws = {.primWrite=(u8*)&packet, .verts=verts, .normals=&normal,
+                             .ot=ot, .elemCount=1, .elemStride=4};
+    tmdDrawStreamGt4(&ws, reverse ? TMD_OBJECT_REVERSE_CULLING : 0, el);
+    for (int i = 0; i < 1024; ++i) {
+        if (ot[i].tag == (u_long)&packet) return 1;
+    }
+    return 0;
+}
 
 int main(void)
 {
@@ -135,6 +174,30 @@ int main(void)
         el[4] = el[5] = el[6] = el[7] = 0x00808080;
         end = tmdDrawStreamPrimGt4CornerColors(&ws, 0, el);
         if (end != el + 8 || g4[0].code != 0x3C || g4[0].x3 != 210) FAIL("gt4 corner colours");
+    }
+    SetGeomScreen(128);
+    Psyz_GteCtrlWrite(7, 512);
+    Psyz_VideoSetGeometryCorrection(1);
+    Psyz_VideoSetInternalResolution(1);
+    if (thinTriangleLinked(3, 0, 0)) FAIL("native rounded-zero triangle");
+    if (thinQuadLinked(3, 0, 0, 0)) FAIL("native rounded-zero quad");
+    if (Psyz_VideoGetGeometryCorrection()) {
+        /* The GL backend exposes integer positioning only. */
+        Psyz_VideoSetInternalResolution(4);
+        if (!thinTriangleLinked(3, 0, 0)) FAIL("enhanced front triangle");
+        if (thinTriangleLinked(3, 1, 0)) FAIL("enhanced back triangle");
+        if (!thinTriangleLinked(3, 1, 1)) FAIL("enhanced mirrored triangle");
+        if (thinTriangleLinked(3, 0, 1)) FAIL("enhanced mirrored back triangle");
+        if (thinTriangleLinked(0, 0, 0)) FAIL("truly degenerate triangle");
+        if (!thinQuadLinked(3, 0, 0, 0)) FAIL("enhanced front quad");
+        if (thinQuadLinked(3, 1, 0, 0)) FAIL("enhanced back quad");
+        if (!thinQuadLinked(3, 1, 0, 1)) FAIL("enhanced mirrored quad");
+        if (thinQuadLinked(3, 0, 0, 1)) FAIL("enhanced mirrored back quad");
+        if (thinQuadLinked(3, 0, 1, 0)) FAIL("folded rounded-zero quad");
+        if (thinQuadLinked(0, 0, 0, 0)) FAIL("truly degenerate quad");
+        Psyz_VideoSetGeometryCorrection(0);
+        if (thinTriangleLinked(3, 0, 0)) FAIL("integer-only enhanced triangle");
+        if (thinQuadLinked(3, 0, 0, 0)) FAIL("integer-only enhanced quad");
     }
     puts("tmd ops OK");
     return 0;
