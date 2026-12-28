@@ -34,7 +34,7 @@ typedef unsigned long long u_int64;
 static struct {
     SDL_Thread *thread;
     SDL_AtomicInt busy, done, progress, cancel;
-    char root[4096], active[4096], version[32], archive_sha[65], message[180], result_message[180],
+    char root[4096], active[4096], verify_path[4096], version[32], archive_sha[65], message[180], result_message[180],
         result_path[4096], result_version[32], result_sha[65];
     int verify_only, success, result_activate;
 } host_hd;
@@ -449,7 +449,7 @@ static int HdWorker(void *unused) {
     SDL_strlcpy(host_hd.result_message, "Download failed. Your previous pack is unchanged.",
                 sizeof(host_hd.result_message));
     if (host_hd.verify_only) {
-        host_hd.success = HdVerify(host_hd.active);
+        host_hd.success = *host_hd.verify_path && HdVerify(host_hd.verify_path);
         SDL_strlcpy(host_hd.result_message,
                     host_hd.success ? "Installed pack verified."
                                     : "Verification failed. Download a fresh copy.",
@@ -510,7 +510,12 @@ static int HdWorker(void *unused) {
         goto end;
     if (*host_hd.active && !strcmp(version, host_hd.version) && !strcmp(sha, host_hd.archive_sha) &&
         HdVerify(host_hd.active)) {
+        /* Returning to a drive with a verified pack must also reselect it. */
+        SDL_strlcpy(host_hd.result_path, host_hd.active, sizeof(host_hd.result_path));
+        SDL_strlcpy(host_hd.result_version, version, sizeof(host_hd.result_version));
+        SDL_strlcpy(host_hd.result_sha, sha, sizeof(host_hd.result_sha));
         host_hd.success = 1;
+        host_hd.result_activate = 1;
         SDL_strlcpy(host_hd.result_message, "Background pack is up to date and verified.",
                     sizeof(host_hd.result_message));
         goto end;

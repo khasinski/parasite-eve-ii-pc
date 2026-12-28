@@ -49,9 +49,10 @@ def exercise(game, root, server):
     env = dict(os.environ, PE2_CONFIG_DIR=str(root), PE2_HD_SERVER=url,
                PSYZ_HEADLESS="1", SDL_AUDIODRIVER="dummy", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
     settings = root / "settings.ini"
-    for base in [root, root / "Second drive"]:
+    for base in [root, root / "Second drive", root]:
         if settings.exists():
-            settings.write_text(settings.read_text().replace("hd_install_base=\n", f"hd_install_base={base}\n"))
+            retained = [line for line in settings.read_text().splitlines() if not line.startswith("hd_install_base=")]
+            settings.write_text("\n".join(retained + [f"hd_install_base={base}", ""]))
         subprocess.run([game, "--download-hd"], env=env, check=True, timeout=30)
         dest = base / "mods/upscale"
         active = Path(json.loads((dest / "active.json").read_text())["directory"])
@@ -59,7 +60,8 @@ def exercise(game, root, server):
         assert not list(dest.glob("*.partial*"))
         assert f"hd_background_path={active}" in settings.read_text()
         subprocess.run([game, "--verify-hd"], env=env, check=True, timeout=30)
-    assert (root / "mods/upscale/active.json").exists()
+    assert len(list((root / "mods/upscale").glob("v*"))) == 1
+    assert (root / "Second drive/mods/upscale/active.json").exists()
 
 
 if __name__ == "__main__":

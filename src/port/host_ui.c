@@ -122,7 +122,7 @@ static void startHdDownload(int verify) {
         copyPath(statusText,sizeof statusText,"Cannot create the HD install folder. Choose a different drive.");
         return;
     }
-    if(verify)copyPath(host_hd.active,sizeof host_hd.active,hdPackPath);
+    if(verify)copyPath(host_hd.verify_path,sizeof host_hd.verify_path,hdPackPath);
     host_hd.verify_only=verify;
     SDL_SetAtomicInt(&host_hd.done,0);
     SDL_SetAtomicInt(&host_hd.cancel,0);
