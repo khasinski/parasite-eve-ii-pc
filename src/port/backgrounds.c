@@ -34,7 +34,7 @@ static int selectAtlas(const u_long* words,int available,void* unused)
 static uint16_t nativeRows[PE_BACKGROUND_PIXELS];
 static uint64_t previousKey,observedKey;
 static PeBackgroundPack currentPack;
-static int packAvailable;
+static int packAvailable, nativeFallback;
 static PeForegroundPack foregroundPack;
 static int foregroundAvailable,packLocation[4];
 static int materialPresented;
@@ -424,7 +424,7 @@ static void preparePack(uint64_t key)
     /* One live background's atlas: room/view changes cannot accumulate GPU memory.
      * Missing/animated unmodified sources do not force an idle GPU wait. */
     if(packAvailable)Psyz_GpuResetSpriteAtlases();
-    packAvailable=foregroundAvailable=0;
+    packAvailable=foregroundAvailable=nativeFallback=0;
     if(!packEnabled || !*packRoot)return;
     char path[4352];
     char stem[96];
@@ -532,7 +532,7 @@ static void prepareNativePack(uint64_t key)
     SDL_DestroySurface(atlas);
     if(loaded) {
         currentPack=(PeBackgroundPack){.key=key,.left=-64,.right=384,.cells=cells};
-        packAvailable=1;
+        packAvailable=nativeFallback=1;
         failed=0;
     } else {
         failed=1;failedKey=key;
@@ -551,7 +551,7 @@ void peBackgroundDraw(const void* source,int columns,int buffer_y,int offset_y)
     if(packDirty) {
         movieAtlasReady=0;
         if(packAvailable)Psyz_GpuResetSpriteAtlases();
-        packAvailable=foregroundAvailable=0;previousKey=0;packDirty=0;
+        packAvailable=foregroundAvailable=nativeFallback=0;previousKey=0;packDirty=0;
     }
     /* Cropped transitions and movies do not claim static full-frame coverage. */
     if(!source || offset_y || (!peBackgroundGetWidescreen() && !(packEnabled && *packRoot) && !getenv("PE2_DUMP_BACKGROUNDS") && !getenv("PE2_DUMP_FRAME") && !getenv("PE2_SURVEY_TARGET") && !getenv("PE2_CAPTURE_FRAME_COUNT"))) {
@@ -613,7 +613,9 @@ void peBackgroundDraw(const void* source,int columns,int buffer_y,int offset_y)
     int reservoirWater = location[0] == GAME_STAGE_MINE_SHELTER &&
                          location[1] == GAME_AREA_SHELTER_B4_RESERVOIR &&
                          location[2] >= 2 && location[2] <= 10;
-    int widePolygons = wide && (mainCorridorWater || reservoirWater || key == UINT64_C(0xe72d18dfdfbaf5ee) ||
+    /* The native atlas pads the picture with black. Never project lights
+     * or actors into those bars, even in views with authored HD extensions. */
+    int widePolygons = wide && !nativeFallback && (mainCorridorWater || reservoirWater || key == UINT64_C(0xe72d18dfdfbaf5ee) ||
                                 key == UINT64_C(0x055f76dd975ec103) || /* Dryfield motel room 2, actor in the doorway */
                                 key == UINT64_C(0x8c2766a85e298256) || /* Akropolis observatory, creature at left edge */
                                 key == UINT64_C(0x29d42e528099252c) || /* Akropolis observatory, lamp reflections */
