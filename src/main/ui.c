@@ -3333,6 +3333,8 @@ void uiSetPromptText(const u8* text, s32 unused2, s32 unused3)
 void uiSetPromptPeItem(s32 peItemId, s32 unused2, s32 unused3)
 {
     if (gUiPromptObject != NULL) {
-        gUiPromptObject->owner->spawnArg1.value = peItemId;
+        // Replace the entire borrowed text pointer. The caption tests all
+        // host bits to distinguish an ability id from a string address.
+        gUiPromptObject->owner->spawnArg1 = TaskArg_S32(peItemId);
     }
 }
