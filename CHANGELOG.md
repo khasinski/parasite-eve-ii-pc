@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- Fix a crash when opening P.Energy on 64-bit systems. Switching from a text prompt to an ability now replaces the entire previous address (#20).
+- Keep moving in the same direction when the camera changes in screen-relative mode. Release the direction or steer to follow the new camera. The new **Controls → Field movement → Screen + run** option skips the normal blend into running. Hold the run/walk button to walk. Original tank controls remain the default (#18).
+- Choose **Mods → HD install folder** to put both the download and installed HD pack on another drive. Existing files stay in place until you move or remove them (#21).
+- Keep lights and models out of black side bars when a room has no widescreen artwork. For the MIST parking view with the misaligned trunk and incorrect first-aid markings in HD pack 0.1.0, use the original background and foreground together. Updated artwork for the same view will load normally (#19).
+- Preserve thin, front-facing triangles and quads that round to zero area at native resolution when geometry correction is enabled above 1×. Thanks to GUMMIBRI (#13).
+
 ## 0.4.0
 
 - HD backgrounds in the regular release: **Esc → Mods → Download / update HD pack** downloads, checks and activates the optional work-in-progress widescreen background pack (backgrounds plus foreground and movie overlays), with cancellation and verification of installed files. A pack extracted by hand can be chosen under **Mods → Background pack**. Use **Widescreen (16:9)** and **Picture detail 2×** or higher.
