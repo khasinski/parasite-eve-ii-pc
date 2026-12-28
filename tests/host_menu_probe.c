@@ -20,6 +20,10 @@ int main(int argc,char** argv)
     if(strcmp(value,"Original tank"))return 6;
     changeRow(1,1);
     if(!peScreenRelativeMovement() || Psyz_PadsSetKind(0,0,PSYZ_CTRL_QUERY_KIND)!=PSYZ_CTRL_ANALOG_PAD)return 6;
+    changeRow(1,1);
+    rowText(0,label,value);
+    if(peScreenRelativeMovement()!=PE_FIELD_RUN || strcmp(value,"Screen + run"))return 6;
+    changeRow(-1,0);
     changeRow(-1,0);
     if(peScreenRelativeMovement() || Psyz_PadsSetKind(0,0,PSYZ_CTRL_QUERY_KIND)!=PSYZ_CTRL_DIGITAL_PAD)return 6;
     for(int i=0;i<16;i++) {

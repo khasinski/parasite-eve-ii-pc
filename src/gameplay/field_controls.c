@@ -88,10 +88,24 @@ static int screenYaw(const GfxCoord* root, int x, int y, s16* yaw)
 
 int peFieldPrepareMovement(Task* task, short* yaw)
 {
-    if (!fieldAcceptsMovement(task)) return 0;
-    const PadRawPort* raw = &gPadRawPorts[0];
-    if (raw->status || (raw->controllerId != PAD_INPUT_FORMAT_ANALOG && raw->controllerId != PAD_INPUT_FORMAT_DIGITAL))
+    /* Anchor the heading at a camera cut, not on every frame. In the
+     * original view keep compensating for perspective as the player moves. */
+    static struct {
+        Task* player;
+        int stage, area, room, view, x, y, analog, locked;
+        s16 yaw;
+    } last;
+    if (!fieldAcceptsMovement(task)) {
+        /* A view reload can temporarily suspend polling. */
+        if (!gGameSession || (!gGameSession->viewDirty && !gPadStates[0].inputBlockPolls))
+            last.player = NULL;
         return 0;
+    }
+    const PadRawPort* raw = &gPadRawPorts[0];
+    if (raw->status || (raw->controllerId != PAD_INPUT_FORMAT_ANALOG && raw->controllerId != PAD_INPUT_FORMAT_DIGITAL)) {
+        last.player = NULL;
+        return 0;
+    }
 
     unsigned physical = (u16)~((unsigned)raw->buttonsHigh << 8 | raw->buttonsLow);
     GameActor* actor = task->work;
@@ -100,6 +114,7 @@ int peFieldPrepareMovement(Task* task, short* yaw)
     int modifierButton = gMcSaveData[MEMORY_CARD_SAVE_LIVE].state.buttonLayout == MEMORY_CARD_OPTION_BUTTON_LAYOUT_B
         ? PAD_BUTTON_SQUARE : PAD_BUTTON_CIRCLE;
     int modifier = modifierAllowed && (physical & modifierButton);
+    int analog = !(physical & DIRECTIONS);
     int x, y;
     if (physical & DIRECTIONS) {
         /* Keyboard bindings and a physical D-pad have priority over stick drift. */
@@ -118,10 +133,37 @@ int peFieldPrepareMovement(Task* task, short* yaw)
             modifier = walkDefault ? run : !run;
         }
     } else {
+        last.player = NULL;
         return 0;
     }
 
-    int moving = (x || y) && screenYaw(task->extra.tmd->coords, x, y, yaw);
+    int moving = x || y;
+    if (moving) {
+        const int view = gGameSession->location.view;
+        const int stage = gGameSession->location.stage;
+        const int area = gGameSession->location.area;
+        const int room = gGameSession->location.roomState;
+        /* Ignore stick jitter and magnitude changes. Compare against the
+         * pre-cut vector so a gradual turn also releases the heading. */
+        int dot = last.x*x + last.y*y, cross = last.x*y - last.y*x;
+        int held = last.player == task && last.stage == stage && last.area == area &&
+            last.room == room && last.analog == analog && dot > 0 &&
+            cross*3 >= -dot && cross*3 <= dot;
+        if (held && (last.locked || last.view != view)) {
+            *yaw = last.yaw;
+            last.locked = 1;
+        } else if (screenYaw(task->extra.tmd->coords, x, y, yaw)) {
+            last.player = task;
+            last.stage = stage; last.area = area; last.room = room; last.view = view;
+            last.x = x; last.y = y; last.analog = analog; last.yaw = *yaw;
+            last.locked = 0;
+        } else {
+            moving = 0;
+        }
+    }
+    if (!moving) last.player = NULL;
+    if (moving && peScreenRelativeMovement() == PE_FIELD_RUN && modifierAllowed)
+        modifier = walkDefault != !!(physical & modifierButton);
     const u16 mask = DIRECTIONS | PAD_BUTTON_CROSS;
     actor->padHeld = (actor->padHeld & ~mask) | (moving ? PAD_BUTTON_UP : 0) | (modifier ? PAD_BUTTON_CROSS : 0);
     actor->padPressed = (actor->padPressed & ~mask) | (actor->padHeld & ~actor->previousPadHeld & mask);

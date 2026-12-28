@@ -246,7 +246,7 @@ static unsigned loadOptions(void) {
         else if(!strcmp(line,"aspect") && n>=0 && n<=1) Psyz_VideoSetAspectMode(n);
         else if(!strcmp(line,"widescreen") && n>=0 && n<=1) widescreen=(int)n;
         else if(!strcmp(line,"hd_backgrounds") && n>=0 && n<=1) hdEnabled=(int)n;
-        else if(!strcmp(line,"screen_relative_movement") && n>=0 && n<=1) setScreenRelativeMovement((int)n);
+        else if(!strcmp(line,"screen_relative_movement") && n>=0 && n<PE_FIELD_MODES) setScreenRelativeMovement((int)n);
         else if(!strcmp(line,"dither") && n>=0 && n<=1) Psyz_VideoSetDitheringMode(n);
         else if(!strcmp(line,"geometry") && n>=0 && n<=1) Psyz_VideoSetGeometryCorrection(n);
         else if(!strcmp(line,"aa") && n>=0 && n<=1) Psyz_VideoSetAntialiasing(n);
@@ -519,7 +519,7 @@ static void rowText(int row,char label[128],char value[256]) {
     } else if(s_overlayState.page==1) {
         if(row==0) {
             strcpy(label,"Field movement");
-            strcpy(value,screenRelative?"Screen-relative":"Original tank");
+            strcpy(value,screenRelative==PE_FIELD_RUN?"Screen + run":screenRelative?"Screen-relative":"Original tank");
             return;
         }
         strcpy(label,buttons[row-1]);
@@ -618,7 +618,7 @@ static void changeRow(int direction,int activate) {
         int n=(int)Psyz_AudioGetOutputVolume()+direction*5;
         Psyz_AudioSetOutputVolume(n<0?0:n>100?100:n);
     } else if(s_overlayState.page==1) {
-        if(r==0) { s_overlayState.capture=0;setScreenRelativeMovement(!screenRelative); }
+        if(r==0) { s_overlayState.capture=0;setScreenRelativeMovement((screenRelative+(direction<0?-1:1)+PE_FIELD_MODES)%PE_FIELD_MODES); }
         else if(activate)s_overlayState.capture=r;
     }
     else if(s_overlayState.page==3 && activate) {

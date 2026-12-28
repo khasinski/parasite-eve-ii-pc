@@ -66,9 +66,11 @@ the bug report. Backtrace addresses that are not symbolised can be resolved agai
 `atos -o parasite-eve-ii-pc -l <load address> <address>` (macOS) or `addr2line -f -e parasite-eve-ii-pc <offset>`
 (Linux `+0x` offsets, Windows `module+offset`, adding the image base 0x140000000 for a MinGW executable).
 
-Controls → Field movement offers **Original tank** (default) and **Screen-relative**.
+Controls → Field movement offers **Original tank** (default), **Screen-relative** and **Screen + run**.
 Screen-relative lets Aya walk toward the pressed D-pad direction, bound direction key, or left-stick direction.
-A light tilt walks and a full tilt runs. Each fixed camera uses its own screen directions.
+A light tilt walks and a full tilt runs. **Screen + run** starts running immediately, even at a light tilt.
+Hold the run/walk button to walk in that mode. Both screen modes keep your heading across camera cuts
+until you release the direction or steer elsewhere. A new direction uses the new camera.
 
 Graphics → Aspect ratio offers Classic 4:3, Square pixels and Widescreen (16:9).
 `--widescreen 0|1` overrides the saved preference in normal builds as well.

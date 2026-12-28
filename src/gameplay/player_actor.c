@@ -8370,6 +8370,10 @@ void playerActorEnterLocomotion(Task* task, s16 resetAnimation)
     actor->idleTicks  = 0;
     if (resetAnimation != 0) {
         playerActorResetChildSlots(task, setIndex);
+    } else if (setIndex == PLAYER_ANIMATION_RUN && peScreenRelativeMovement() == PE_FIELD_RUN &&
+               task == gPlayerActorTasks[PLAYER_ACTOR_TASK_PLAYER] && !gGameSession->eventState &&
+               !gGameSession->cutsceneHold && gDisplayState.demoScene == DISPLAY_DEMO_NONE) {
+        playerActorPlayChildSlots(task, setIndex, 0);
     } else {
         playerActorPlayChildSlotsWithBlend(task, setIndex, 0, PLAYER_ACTOR_LOCOMOTION_BLEND_FRAMES);
     }

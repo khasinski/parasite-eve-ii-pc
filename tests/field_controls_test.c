@@ -64,9 +64,18 @@ int main(void)
     CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == 0);
     peFieldApplyFacing(&task, yaw);
     CHECK(actor.rotation.vy == 0 && actor.movementSign == 1 && !actor.turnSign);
-    /* The held input follows the next camera, even without a release. */
+    /* Keep travelling in world space across a camera cut until release. */
+    session.viewDirty = 1;
+    CHECK(!peFieldPrepareMovement(&task, &yaw));
+    session.viewDirty = 0;
+    session.location.view++;
     gGfxViewRotCoord.coord.m[0][0] = gGfxViewRotCoord.coord.m[2][2] = 0;
     gGfxViewRotCoord.coord.m[0][2] = -4096; gGfxViewRotCoord.coord.m[2][0] = 4096;
+    CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == 0);
+    CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == 0);
+    physicalButtons(0);
+    CHECK(!peFieldPrepareMovement(&task, &yaw));
+    physicalButtons(PAD_BUTTON_UP);
     CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == 1024);
     physicalButtons(PAD_BUTTON_DOWN | PAD_BUTTON_LEFT | PAD_BUTTON_RIGHT);
     CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == 3072);
@@ -78,6 +87,17 @@ int main(void)
     CHECK(peFieldPrepareMovement(&task, &yaw) && !actor.runButtonHeld);
     pad->stickAxes[PAD_STICK_LEFT_X] = 255;
     CHECK(peFieldPrepareMovement(&task, &yaw) && actor.runButtonHeld);
+    s16 before = yaw;
+    session.location.view++;
+    pad->stickAxes[PAD_STICK_LEFT_Y] += 2;
+    CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == before);
+    pad->stickAxes[PAD_STICK_LEFT_X] = 128;
+    pad->stickAxes[PAD_STICK_LEFT_Y] = 70;
+    enabled = PE_FIELD_RUN;
+    CHECK(peFieldPrepareMovement(&task, &yaw) && yaw == 1024 && actor.runButtonHeld);
+    physicalButtons(PAD_BUTTON_CIRCLE);
+    CHECK(peFieldPrepareMovement(&task, &yaw) && !actor.runButtonHeld);
+    enabled = PE_FIELD_SCREEN;
     /* Only the field movement bits may change. A simultaneous action edge survives. */
     physicalButtons(PAD_BUTTON_UP | PAD_BUTTON_CIRCLE);
     actor.padPressed = PAD_BUTTON_TRIANGLE;
