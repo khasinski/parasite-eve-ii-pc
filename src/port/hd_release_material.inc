@@ -11,6 +11,20 @@ static unsigned releaseTexel(const PeForegroundSource* s,const uint16_t* vram,un
     return vram[(s->clut>>6)*1024+(((s->clut&63)*16+index)&1023)];
 }
 
+/* Pack 0.1.0 painted the MIST trunk outside the game's occlusion mask
+ * and replaced the first-aid crosses. Only skip this exact WebP. A corrected
+ * pack or a local replacement for the same camera must remain usable. */
+static int mismatchedParkingArt(const char* path)
+{
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(path, &info) || info.size != 378792) return 0;
+    size_t size = 0;
+    void* bytes = SDL_LoadFile(path, &size);
+    int match = bytes && size == info.size && SDL_crc32(0, bytes, size) == 0x3776a258u;
+    SDL_free(bytes);
+    return match;
+}
+
 static int loadReleaseMaterial(const char* original,uint64_t key,const PeBackgroundPack* bg,const PeForegroundPack* fg)
 {
     char path[4384];size_t length=strlen(original);
@@ -26,6 +40,10 @@ static int loadReleaseMaterial(const char* original,uint64_t key,const PeBackgro
                hdr[20]==0 && hdr[21]==0 && (hdr[22]*256u+hdr[23])==rows*68;
         fclose(reference);
         snprintf(path,sizeof path,"%.*s.webp",(int)(length-4),original);
+        if (!fg && key == UINT64_C(0x9b3f576093b4fdde) && mismatchedParkingArt(path)) {
+            fprintf(stderr, "[background] using the original MIST parking view for pack 0.1.0\n");
+            return 0;
+        }
         if(ok && Psyz_GpuLoadSpriteAtlas(key,path)==1)return 1;
     }
     snprintf(path,sizeof path,"%.*s.material.png",(int)(length-4),original);
