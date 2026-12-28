@@ -1,6 +1,8 @@
 #include "main/ui.h"
 #include <assert.h>
 
+UiObject* gUiPromptObject;
+
 int main(void)
 {
     Task owner = {0};

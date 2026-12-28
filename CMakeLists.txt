@@ -110,7 +110,7 @@ pe_host_test(cap_asset_test SOURCES src/port/cap_asset.c INCLUDES include/decomp
 pe_host_test(cap_resource_test SOURCES src/port/cap_asset.c src/port/cap_resource.c INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
 pe_host_test(task_message_test SOURCES src/gameplay/task_message.c INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
 pe_host_test(task_teardown_test SOURCES src/main/task.c INCLUDES include/decomp src/main DEFINES __psyz SKIP_ASM LINK psyz STRIP)
-pe_host_test(ui_prompt_test SOURCES src/main/ui.c INCLUDES include/decomp src/main DEFINES __psyz SKIP_ASM LINK psyz STRIP)
+pe_host_test(ui_prompt_test SOURCES src/main/ui_prompt.c INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
 pe_host_test(cd_ring_test INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
 pe_host_test(cd_pump_test INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
 pe_host_test(sprite_packet_test INCLUDES include/decomp DEFINES __psyz SKIP_ASM LINK psyz)
@@ -276,7 +276,7 @@ if(MINGW)
     # These fixtures retain only selected paths from complete gameplay units,
     # like scene_timing_buffer_test above. Do not retain unrelated COFF unwind
     # roots, or require definitions for paths the fixtures never execute.
-    foreach(_test IN ITEMS hud_hp_packet_test world_target_overlay_test gallery_wave_ownership_test fixed_log_test task_teardown_test ui_prompt_test)
+    foreach(_test IN ITEMS hud_hp_packet_test world_target_overlay_test gallery_wave_ownership_test fixed_log_test task_teardown_test)
         target_compile_options(${_test} PRIVATE -fno-asynchronous-unwind-tables -fno-unwind-tables)
         if(PE_LLD_FORCE_UNRESOLVED)
             target_link_options(${_test} PRIVATE -Wl,-Xlink=-force:unresolved)
