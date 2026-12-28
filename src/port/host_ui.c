@@ -68,7 +68,7 @@ static char previousCrashReport[4096];
 #ifndef PE2_VERSION
 #define PE2_VERSION "unknown"
 #endif
-static char hdPackPath[4096];
+static char hdPackPath[4096], hdInstallBase[4096];
 static int hdEnabled=1;
 /* Artwork packs remain experimental. Aspect-ratio selection is available
  * independently, including the native-background fallback. */
@@ -117,6 +117,11 @@ static void startHdDownload(int verify) {
         if(!verify)SDL_CompareAndSwapAtomicInt(&host_hd.cancel,0,1);
         return;
     }
+    if(!verify && (!*host_hd.root || !SDL_CreateDirectory(host_hd.root))) {
+        host_hd.success=0;
+        copyPath(statusText,sizeof statusText,"Cannot create the HD install folder. Choose a different drive.");
+        return;
+    }
     if(verify)copyPath(host_hd.active,sizeof host_hd.active,hdPackPath);
     host_hd.verify_only=verify;
     SDL_SetAtomicInt(&host_hd.done,0);
@@ -132,9 +137,11 @@ static void stopHdDownload(void) {
     }
     curl_global_cleanup();
 }
-static void initHdDownload(void) {
-    if(!HdPath(host_hd.root,sizeof host_hd.root,configDir,"mods/upscale") ||
-       !SDL_CreateDirectory(host_hd.root))return;
+static void loadInstallFolder(void) {
+    /* The selected pack stays usable until a new installation succeeds.
+     * Never reuse the previous drive's "up to date" result. */
+    host_hd.active[0]=host_hd.version[0]=host_hd.archive_sha[0]=0;
+    if(!HdPath(host_hd.root,sizeof host_hd.root,*hdInstallBase?hdInstallBase:configDir,"mods/upscale"))return;
     char pointer[4096];
     if(HdPath(pointer,sizeof pointer,host_hd.root,"active.json")) {
         cJSON* active=HdJsonFile(pointer,16384);
@@ -148,6 +155,9 @@ static void initHdDownload(void) {
         }
         cJSON_Delete(active);
     }
+}
+static void initHdDownload(void) {
+    loadInstallFolder();
     curl_global_init(CURL_GLOBAL_DEFAULT);
     atexit(stopHdDownload);
 }
@@ -168,7 +178,7 @@ static void setScreenRelativeMovement(int enabled) {
     screenRelative = enabled;
 }
 
-#define MOD_ROWS 4
+#define MOD_ROWS 5
 
 static int pageCount(void) { return HD_FEATURES ? 5 : 4; }
 
@@ -210,6 +220,7 @@ static void saveOptions(unsigned scale) {
         Psyz_VideoGetDitheringMode(),Psyz_VideoGetGeometryCorrection(),Psyz_VideoGetAntialiasing(),
         Psyz_VideoGetModelFiltering(),Psyz_VideoGetDynamicLighting(),Psyz_AudioGetOutputVolume());
     fprintf(f,"hd_backgrounds=%d\nhd_background_path=%s\n",hdEnabled,hdPackPath);
+    fprintf(f,"hd_install_base=%s\n",hdInstallBase);
     fprintf(f,"screen_relative_movement=%d\n",screenRelative);
     for(unsigned i=0;i<16;i++) fprintf(f,"key%u=%d\n",i,Psyz_GetKeyboardBinding_SDL3(i));
     int failed=ferror(f); if(fclose(f)) failed=1;
@@ -233,6 +244,10 @@ static unsigned loadOptions(void) {
         char* eq=strchr(line,'='); if(!eq)continue; *eq++=0;
         if(!strcmp(line,"disc1")||!strcmp(line,"disc2")) {
             copyPath(discPaths[line[4]-'1'],sizeof discPaths[0],eq);
+            continue;
+        }
+        if(!strcmp(line,"hd_install_base")) {
+            if(strlen(eq)<sizeof hdInstallBase)copyPath(hdInstallBase,sizeof hdInstallBase,eq);
             continue;
         }
         if(!strcmp(line,"hd_background_path")) {
@@ -466,16 +481,27 @@ static int chooseDiscs(SDL_Window* window,int expected) {
     return count;
 }
 
-static void chooseBackgroundPack(SDL_Window* window) {
+static void chooseBackgroundFolder(SDL_Window* window,int install) {
     DiscDialog d={0};
     /* Called only by the settings modal, which owns the paused clock/audio. */
-    SDL_ShowOpenFolderDialog(discChosen,&d,window,*hdPackPath?hdPackPath:NULL,false);
+    const char* initial=install?hdInstallBase:hdPackPath;
+    SDL_ShowOpenFolderDialog(discChosen,&d,window,*initial?initial:NULL,false);
     while(!SDL_GetAtomicInt(&d.done)) {SDL_PumpEvents();SDL_Delay(10);}
     if(d.failed)snprintf(statusText,sizeof statusText,"Could not open the folder chooser.");
     else if(d.paths[0]) {
         SDL_PathInfo info;
         if(!SDL_GetPathInfo(d.paths[0],&info) || info.type!=SDL_PATHTYPE_DIRECTORY ||
-           !peBackgroundConfigurePack(d.paths[0],1))
+           strpbrk(d.paths[0],"\r\n") || strlen(d.paths[0])>=sizeof hdPackPath-128) {
+            snprintf(statusText,sizeof statusText,"Choose an available folder with a shorter path.");
+        }
+#ifdef PE2_HD_BACKGROUNDS_ENABLED
+        else if(install) {
+            copyPath(hdInstallBase,sizeof hdInstallBase,d.paths[0]);
+            loadInstallFolder();
+            snprintf(statusText,sizeof statusText,"Next download uses this folder. Existing files stay in place.");
+        }
+#endif
+        else if(!peBackgroundConfigurePack(d.paths[0],1))
             snprintf(statusText,sizeof statusText,"Choose an available background pack folder.");
         else {
             copyPath(hdPackPath,sizeof hdPackPath,d.paths[0]);hdEnabled=1;
@@ -490,7 +516,7 @@ static void rowText(int row,char label[128],char value[256]) {
     value[0]=0;
     if(s_overlayState.page==0 || s_overlayState.page==4) {
         if(s_overlayState.page==4)row+=8;
-        const char* labels[]={"Picture detail","Aspect ratio","Dithering","Geometry correction","Fullscreen","Antialiasing","Model filtering","Smooth lighting","HD backgrounds","Background pack","Download / update HD pack","Verify installed files"};
+        const char* labels[]={"Picture detail","Aspect ratio","Dithering","Geometry correction","Fullscreen","Antialiasing","Model filtering","Smooth lighting","HD backgrounds","Background pack","Download / update HD pack","Verify installed files","HD install folder"};
         snprintf(label,128,"%s",labels[row]);
         switch(row) {
         case 0: snprintf(value,256,"%ux",Psyz_VideoGetInternalResolution()); break;
@@ -503,6 +529,11 @@ static void rowText(int row,char label[128],char value[256]) {
         case 7: snprintf(value,256,"%s",Psyz_VideoGetDynamicLighting()?"On":"Off"); break;
         case 8: snprintf(value,256,"%s",!hdEnabled?"Off":!*hdPackPath?"No pack selected":Psyz_VideoGetInternalResolution()<2?"Requires 2x detail":"On"); break;
 #ifdef PE2_HD_BACKGROUNDS_ENABLED
+        case 12: {
+            const char* folder=*hdInstallBase?hdInstallBase:"Default";
+            snprintf(value,256,"%.40s",folder);
+            break;
+        }
         case 11: snprintf(value,256,"Verify"); break;
         case 10: snprintf(value,256,"%s",host_hd.thread?"Cancel":"Check latest"); break;
 #endif
@@ -613,7 +644,15 @@ static void changeRow(int direction,int activate) {
 #ifdef PE2_HD_BACKGROUNDS_ENABLED
         if((r==10 || r==11) && activate)startHdDownload(r==11);
 #endif
-        if(r==9 && activate)chooseBackgroundPack(s_overlayGpuWindow);
+        if((r==9 || r==12) && activate) {
+#ifdef PE2_HD_BACKGROUNDS_ENABLED
+            if(host_hd.thread) {
+                copyPath(statusText,sizeof statusText,"Wait for the background installer to finish.");
+                return;
+            }
+#endif
+            chooseBackgroundFolder(uiWindow,r==12);
+        }
     } else if(s_overlayState.page==2) {
         int n=(int)Psyz_AudioGetOutputVolume()+direction*5;
         Psyz_AudioSetOutputVolume(n<0?0:n>100?100:n);

@@ -17,6 +17,11 @@ including No. 9 combat and transformer damage. Native gameplay and save/reload h
 
 Optional widescreen HD backgrounds are installed from the game. Open **Esc → Mods → Download / update HD pack**, then select **2×** or higher in Graphics. To install manually, extract the ZIP from the [background pack page](https://pe.polanka.ovh/pe2/) and choose the extracted folder under **Mods → Background pack**. The artwork is a work in progress.
 
+To use another drive, choose **Mods → HD install folder** before downloading. The installer stores
+the temporary ZIP and installed packs in `mods/upscale` under that folder. Existing files stay where
+they are. After downloading to the new drive, use **Verify installed files** before removing an old copy.
+You can also move an unpacked pack yourself and select it under **Background pack**.
+
 Known limits:
 
 - All five stages are linked and load (Akropolis, Dryfield, Dryfield by night, the mine, the Shelter / Neo Ark; the last two need disc 2), with native progression exercised into the Shelter Laboratory on macOS. Attract demos are disabled.
